@@ -336,7 +336,7 @@ function geometryNode(id, name, m) {
 }
 
 function buildFbx(name, materials, meshes, rig) {
-	const creator = 'USASOC xob_to_fbx';
+	const creator = 'CDD Darkline XOB to FBX';
 	const matId = i => 3000000 + i, geoId = i => 1000000 + i, modelId = i => 2000000 + i;
 	const vec = (x, y, z) => [D(x), D(y), D(z)];
 	const objects = [], links = [];
@@ -461,7 +461,7 @@ const glow = s => paint('176;84;214', s), soft = s => paint('128;104;150', s), b
 
 function banner() {
 	console.log(glow('\n  C D D   D A R K L I N E'));
-	console.log(soft('  xob to fbx  |  made for CptMuricah by USASOC\n'));
+	console.log(soft('  xob to fbx  |  made for CptMuricah\n'));
 	console.log(`${bad('  READ FIRST')}
   Only convert models you made or have permission to use. Never paid ones.
   Being able to open a model does not make it yours to share.

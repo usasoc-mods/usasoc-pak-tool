@@ -1,11 +1,11 @@
-# USASOC pak tool
+# CDD Darkline model tools
 
 Two small tools for Arma Reforger mods:
 
 - **XOB to FBX** turns the game's `.xob` models back into `.fbx` files you can open in Blender.
 - **pak_list** lists and unpacks the files inside a mod (`.pak` files).
 
-**[Download pak_tool.zip](https://github.com/usasoc-mods/usasoc-pak-tool/releases/latest/download/pak_tool.zip)**
+**[Download CDD_Darkline_XOB_to_FBX.zip](https://github.com/usasoc-mods/usasoc-pak-tool/releases/latest/download/CDD_Darkline_XOB_to_FBX.zip)**
 
 Both need [Node.js](https://nodejs.org), the LTS version. It's free.
 
@@ -15,7 +15,7 @@ Both need [Node.js](https://nodejs.org), the LTS version. It's free.
 
 <img src="app/cdd_darkline.png" alt="CDD Darkline" width="420">
 
-**CDD Darkline edition, made for CptMuricah by USASOC.**
+**Made for CptMuricah.**
 
 ## Read this first
 
@@ -39,7 +39,7 @@ Both need [Node.js](https://nodejs.org), the LTS version. It's free.
 ## How to use it
 
 1. Install [Node.js](https://nodejs.org) (LTS) if you don't have it.
-2. Unzip `pak_tool.zip` anywhere and double-click **XOB to FBX.bat**. A window opens.
+2. Unzip the download anywhere and double-click **XOB to FBX.bat**. A window opens.
 3. Drop your `.xob` files, or a whole folder of them, on the window.
 4. Click **Open in Blender**. Blender starts with the model loaded.
 
