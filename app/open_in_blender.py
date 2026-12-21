@@ -1,4 +1,6 @@
 # Blender runs this when you click "Open in Blender": it loads the model and shows only the detailed LOD.
+import ctypes
+import os
 import re
 import sys
 
@@ -36,7 +38,28 @@ if shown:
     bpy.context.view_layer.objects.active = shown[0]
 
 
+def raise_window():
+    """Windows opens Blender behind the page you clicked in. Lift it above, without keeping it there."""
+    if sys.platform != 'win32':
+        return
+    from ctypes import wintypes
+    user = ctypes.WinDLL('user32')
+    user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
+    pid = wintypes.DWORD()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(window, _):
+        user.GetWindowThreadProcessId(window, ctypes.byref(pid))
+        if pid.value == os.getpid() and user.IsWindowVisible(window):
+            for place in (-1, -2):      # topmost, then normal again
+                user.SetWindowPos(window, place, 0, 0, 0, 0, 0x13)
+        return True
+
+    user.EnumWindows(each, 0)
+
+
 def frame_model():
+    raise_window()
     view.show_splash = splash
     bpy.context.preferences.is_dirty = dirty
     for window in bpy.context.window_manager.windows:

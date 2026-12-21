@@ -96,7 +96,7 @@ function card(r, li = el('li')) {
 			if (a.noBlender) {
 				say('Blender is not installed on this computer. It is free: ', true);
 				const get = el('a', 'get Blender'); get.href = 'https://www.blender.org/download/'; get.target = '_blank'; get.style.color = 'var(--bright)'; note.append(get);
-			} else say(a.error || 'Blender is opening. Only the detailed LOD is shown; the others are hidden in the list at the top right.', a.error);
+			} else say(a.error || 'Blender is opening, which can take a few seconds. Only the detailed LOD is shown; the others are hidden in the list at the top right.', a.error);
 		} catch { say('The tool was closed. Start it again from "XOB to FBX.bat".', true); }
 		setTimeout(() => blender.disabled = false, 3000);
 	};
