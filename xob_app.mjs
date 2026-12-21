@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { spawn, execFileSync } from 'child_process';
 import { randomBytes } from 'crypto';
-import { convert, summary, findXobs } from './xob_to_fbx.mjs';
+import { convert, summary, findXobs, saveFbx } from './xob_to_fbx.mjs';
 
 const here = import.meta.dirname, outDir = path.join(here, 'FBX');
 const token = randomBytes(16).toString('hex');		// so no other web page can talk to this one
@@ -15,10 +15,7 @@ function save(data, fileName) {
 	const name = path.basename(fileName).replace(/\.xob$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'model';
 	try {
 		const result = convert(data, name);
-		fs.mkdirSync(outDir, { recursive: true });
-		let file = path.join(outDir, `${name}.fbx`);
-		for (let n = 2; fs.existsSync(file); n++) file = path.join(outDir, `${name} (${n}).fbx`);
-		fs.writeFileSync(file, result.fbx);
+		const file = saveFbx(outDir, name, result.fbx);
 		made.push(file);
 		return { id: made.length - 1, name: path.basename(file), ...summary(result) };
 	} catch (e) {

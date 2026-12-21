@@ -25,8 +25,8 @@ Both need [Node.js](https://nodejs.org), the LTS version. It's free.
   This is for when it's gone.
 - **Keep a backup.** The tool never changes your `.xob` and never replaces an `.fbx` that is already there, but once
   you put the result back in a mod, you are replacing real work.
-- **A game update can break it.** It reads the model format Arma Reforger uses today (`XOB9`). If it can't read a file it
-  says so and writes nothing.
+- **A game update can break it.** It reads the model format Arma Reforger uses today (`XOB9`). Some models may use a
+  layout it doesn't know. If it can't read a file it says so and writes nothing.
 
 | It brings back | It does not bring back |
 | --- | --- |
@@ -66,7 +66,8 @@ If your model is still inside a `.pak` file, unpack it with pak_list first (belo
 node xob_to_fbx.mjs "C:\my models\crate.xob" "C:\fbx_out"
 ```
 
-The second path is the folder to write to, and you can leave it out. Give a folder instead of a file to convert
+The second path is the folder to write to. Leave it out and the `.fbx` goes next to the `.xob`. If that name is taken, the
+new file is called `crate (2).fbx`. Give a folder instead of a file to convert
 everything in it.
 
 ---

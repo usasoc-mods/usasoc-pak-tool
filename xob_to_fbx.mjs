@@ -7,6 +7,8 @@ import { fileURLToPath } from 'url';
 
 // ---------- reading .xob ----------
 
+class ModelError extends Error {}		// its message is written for the person using the tool
+
 // Compressed data is a run of [u32 size, top bit set on the last block][LZ4 block]; matches can reach back into
 // earlier blocks of the same run.
 function lz4Run(src, start, outSize) {
@@ -16,12 +18,12 @@ function lz4Run(src, start, outSize) {
 		const h = src.readUInt32LE(i);
 		i += 4;
 		const end = i + (h & 0x7fffffff);
-		if (end > src.length) throw new Error('compressed data is cut short');
+		if (end > src.length) throw new ModelError('compressed data is cut short');
 		while (i < end) {
 			const token = src[i++];
 			let n = token >> 4;
 			if (n === 15) { let b; do { b = src[i++]; n += b; } while (b === 255); }
-			if (w + n > outSize) throw new Error('compressed data is damaged');
+			if (w + n > outSize) throw new ModelError('compressed data is damaged');
 			src.copy(out, w, i, i + n);
 			i += n; w += n;
 			if (i >= end) break;
@@ -30,20 +32,20 @@ function lz4Run(src, start, outSize) {
 			n = token & 15;
 			if (n === 15) { let b; do { b = src[i++]; n += b; } while (b === 255); }
 			n += 4;
-			if (!off || off > w || w + n > outSize) throw new Error('compressed data is damaged');
+			if (!off || off > w || w + n > outSize) throw new ModelError('compressed data is damaged');
 			for (; n > 0; n--, w++) out[w] = out[w - off];
 		}
 		i = end;
 		if (h & 0x80000000) break;
 	}
-	if (w !== outSize) throw new Error('compressed data is damaged');
+	if (w !== outSize) throw new ModelError('compressed data is damaged');
 	return { data: out, used: i - start };
 }
 
 function parseXob(b) {
-	if (b.length < 12 || b.toString('latin1', 0, 4) !== 'FORM') throw new Error('this is not an .xob model');
+	if (b.length < 12 || b.toString('latin1', 0, 4) !== 'FORM') throw new ModelError('this is not an .xob model');
 	const kind = b.toString('latin1', 8, 12);
-	if (kind !== 'XOB9') throw new Error(`.xob version "${kind}" is not supported yet (only XOB9)`);
+	if (kind !== 'XOB9') throw new ModelError(`.xob version "${kind}" is not supported yet (only XOB9)`);
 	const chunks = {};
 	for (let o = 12; o + 8 <= b.length;) {
 		const n = b.readUInt32BE(o + 4);
@@ -51,7 +53,7 @@ function parseXob(b) {
 		o += 8 + n;
 	}
 	const h = chunks.HEAD, packed = chunks.LODS;
-	if (!h || !packed) throw new Error('the model has no mesh data');
+	if (!h || !packed) throw new ModelError('the model has no mesh data');
 
 	const nMat = h.readUInt16LE(44), nBone = h.readUInt16LE(46), nLod = h.readUInt32LE(48), strSize = h.readUInt32LE(56);
 	let o = 60;
@@ -72,14 +74,14 @@ function parseXob(b) {
 
 	const lods = [];
 	for (let l = 0; l < nLod; l++) {
-		if (h.toString('latin1', o, o + 4) !== 'LZO4') throw new Error('this model uses a layout that is not supported yet');
+		if (h.toString('latin1', o, o + 4) !== 'LZO4') throw new ModelError('this model uses a layout that is not supported yet');
 		const lod = { size: h.readUInt32LE(o + 28), stored: h.readUInt32LE(o + 24), parts: [] };
 		const nPart = h.readUInt32LE(o + 4), nBox = h.readUInt32LE(o + 16);
 		o += 32;
 		for (let p = 0; p < nPart; p++) {
 			const uvSets = h[o + 58], boneCount = h[o + 59];
 			const part = {
-				material: h.readUInt16LE(o + 56), tris: h.readUInt16LE(o + 44), verts: h.readUInt16LE(o + 46),
+				material: h.readUInt16LE(o + 56), tris: h.readUInt16LE(o + 44) + h.readUInt16LE(o + 62) * 65536, verts: h.readUInt16LE(o + 46),
 				extra: h.readUInt16LE(o + 48), weightSets: h.readUInt16LE(o + 50), skinned: h[o + 60] > 0, uvBounds: []
 			};
 			for (let u = 0; u < uvSets; u++)
@@ -97,7 +99,7 @@ function parseXob(b) {
 	let at = 0;
 	for (const lod of [...lods].reverse()) {
 		const run = lz4Run(packed, at, lod.size);
-		if (run.used !== lod.stored) throw new Error('the mesh data does not match its header');
+		if (run.used !== lod.stored) throw new ModelError('the mesh data does not match its header');
 		at += run.used;
 		readLod(lod, run.data);
 	}
@@ -132,7 +134,7 @@ function readLod(lod, d) {
 				p.uvs[u].push([at(o, u0, u1), 1 - at(o + 2, v0, v1)]);
 				o += 4;
 			});
-		o += p.extra * (4 + 8 * p.uvBounds.length);
+		o += p.extra * (4 + 8 * Math.max(1, p.uvBounds.length));		// one block even without UVs
 		// Each weight set is 4 bone slots and 3 weights; the 4th weight is what is left over.
 		const sets = [];
 		for (let i = 0; i < p.weightSets; i++, o += 16) {
@@ -143,7 +145,7 @@ function readLod(lod, d) {
 		}
 		p.weights = weightSet.map(i => sets[i]);
 	}
-	if (o !== d.length) throw new Error('this model uses a mesh layout that is not supported yet');
+	if (o !== d.length) throw new ModelError('this model uses a mesh layout that is not supported yet');
 }
 
 // ---------- building the mesh ----------
@@ -439,10 +441,14 @@ function buildFbx(name, materials, meshes, rig) {
 }
 
 export function convert(xob, name) {
-	const model = parseXob(xob);
-	const meshes = model.lods.map((lod, i) => ({ name: `${name}_LOD${i}`, ...buildMesh(lod) }));
-	const rig = buildRig(model.bones, meshes);
-	return { model, meshes, rig, fbx: buildFbx(name, model.materials, meshes, rig) };
+	try {
+		const model = parseXob(xob);
+		const meshes = model.lods.map((lod, i) => ({ name: `${name}_LOD${i}`, ...buildMesh(lod) }));
+		const rig = buildRig(model.bones, meshes);
+		return { model, meshes, rig, fbx: buildFbx(name, model.materials, meshes, rig) };
+	} catch (e) {
+		throw e instanceof ModelError ? e : new ModelError('this file is damaged or cut short', { cause: e });
+	}
 }
 
 export function summary({ model, meshes, rig }) {
@@ -472,6 +478,20 @@ ${glow('  Does not')}      textures, collision, animations, or the original quad
 `);
 }
 
+// Never replaces a file: "crate.fbx", then "crate (2).fbx" and so on. Returns the path it used.
+export function saveFbx(dir, name, fbx) {
+	fs.mkdirSync(dir, { recursive: true });
+	for (let n = 1; ; n++) {
+		const file = path.join(dir, `${name}${n > 1 ? ` (${n})` : ''}.fbx`);
+		try {
+			fs.writeFileSync(file, fbx, { flag: 'wx' });
+			return file;
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+		}
+	}
+}
+
 export function findXobs(target) {
 	if (!fs.statSync(target).isDirectory()) return [{ file: target, rel: path.basename(target) }];
 	return fs.readdirSync(target, { recursive: true }).map(String).filter(f => f.toLowerCase().endsWith('.xob')).sort()
@@ -492,14 +512,11 @@ function main(args) {
 	if (!found.length) { console.log(bad(`  No .xob files in ${input}`)); return 1; }
 	for (const { file, rel } of found) {
 		const name = path.basename(file).replace(/\.xob$/i, '');
-		const dest = path.join(outDir ? path.join(outDir, path.dirname(rel)) : path.dirname(file), `${name}.fbx`);
+		const dir = outDir ? path.join(outDir, path.dirname(rel)) : path.dirname(file);
 		try {
-			// Without an out folder the .fbx lands next to the .xob, where the original may already be.
-			if (!outDir && fs.existsSync(dest)) throw new Error(`${name}.fbx is already there. Move it, or give an out folder`);
 			const result = convert(fs.readFileSync(file), name), sum = summary(result);
-			fs.mkdirSync(path.dirname(dest), { recursive: true });
-			fs.writeFileSync(dest, result.fbx);
-			console.log(glow(`  ${name}.fbx`));
+			const saved = saveFbx(dir, name, result.fbx);
+			console.log(glow(`  ${path.basename(saved)}`));
 			console.log(soft(`    ${sum.lods.map((n, i) => `LOD${i} ${n} triangles`).join(', ')}`));
 			console.log(soft(`    materials: ${sum.materials.join(', ')}`));
 			if (sum.bones || sum.slots) console.log(soft(`    ${[sum.bones && `${sum.bones} bones with weights`, sum.slots && `${sum.slots} slot point${sum.slots > 1 ? 's' : ''}`].filter(Boolean).join(', ')}`));
